@@ -1,0 +1,2081 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dompet Mungil Ku - Catatan Keuangan Pribadi</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js untuk Diagram Batang, Lingkaran & Garis -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome untuk Ikon -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #09090b;
+            color: #f4f4f5;
+        }
+        /* Custom scrollbar untuk tabel riwayat (Dark Mode) */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #18181b;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #3f3f46;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #52525b;
+        }
+        /* Penyesuaian global elemen kartu & form ke tema hitam */
+        .bg-white {
+            background-color: #18181b !important;
+        }
+        .bg-slate-50, .bg-slate-50\/50 {
+            background-color: #121215 !important;
+        }
+        .bg-slate-100 {
+            background-color: #27272a !important;
+        }
+        .border-slate-200, .border-slate-200\/80, .border-slate-300, .border-slate-100 {
+            border-color: #27272a !important;
+        }
+        .text-slate-900, .text-slate-800 {
+            color: #f4f4f5 !important;
+        }
+        .text-slate-700, .text-slate-600 {
+            color: #d4d4d8 !important;
+        }
+        .text-slate-500, .text-slate-400 {
+            color: #a1a1aa !important;
+        }
+        input, select {
+            background-color: #09090b !important;
+            color: #f4f4f5 !important;
+            border-color: #3f3f46 !important;
+            color-scheme: dark;
+        }
+        #filter-month, #filter-year {
+            background-color: transparent !important;
+        }
+        tr:hover {
+            background-color: #27272a !important;
+        }
+    </style>
+</head>
+<body class="bg-zinc-950 text-zinc-100 antialiased min-h-screen flex flex-col">
+
+    <!-- Toast Notification Container (Pengganti alert) -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2"></div>
+
+    <!-- Modal Konfirmasi Custom (Pengganti confirm) -->
+    <div id="confirm-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 transform transition-all">
+            <div class="flex items-center gap-3 text-rose-600 mb-3">
+                <div class="w-10 h-10 rounded-full bg-rose-100 flex items-center justify-center">
+                    <i class="fa-solid fa-triangle-exclamation text-lg"></i>
+                </div>
+                <h3 id="modal-title" class="text-lg font-bold text-slate-800">Konfirmasi</h3>
+            </div>
+            <p id="modal-message" class="text-slate-600 text-sm mb-6">Apakah Anda yakin ingin melanjutkan tindakan ini?</p>
+            <div class="flex justify-end gap-3">
+                <button id="modal-cancel" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition">Batal</button>
+                <button id="modal-confirm" class="px-4 py-2 rounded-xl text-sm font-medium bg-rose-600 text-white hover:bg-rose-700 transition shadow-sm">Ya, Lanjutkan</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Header / Navbar -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <label for="logo-upload" title="Klik untuk ganti foto logo" class="relative group w-11 h-11 rounded-full overflow-hidden border-2 border-indigo-500 shadow-md shadow-indigo-200 cursor-pointer shrink-0 bg-slate-100">
+                    <img id="app-logo-img" src="ganteng.jpg" alt="Logo Dompet Mungil Ku"
+                        onerror="this.onerror=null; this.src='https://placehold.co/150x150/4f46e5/ffffff?text=DMK';"
+                        class="w-full h-full object-cover object-[center_20%] transition duration-300 group-hover:scale-110">
+                    <div class="absolute inset-0 bg-slate-900/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center text-white text-[10px]">
+                        <i class="fa-solid fa-camera"></i>
+                    </div>
+                    <input type="file" id="logo-upload" accept="image/*" class="hidden">
+                </label>
+                <div>
+                    <h1 class="text-xl font-bold text-slate-900 tracking-tight">Dompet Mungil Ku</h1>
+                    <p class="text-xs text-slate-500">Catatan & Analisis Keuangan Bulanan</p>
+                </div>
+            </div>
+
+            <!-- Filter Bulan & Tahun + Tombol Aksi Data -->
+            <div class="flex flex-wrap items-center justify-center gap-2 sm:gap-3 w-full sm:w-auto">
+                <div class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
+                    <i class="fa-regular fa-calendar text-slate-500 ml-2.5 mr-1.5 text-sm"></i>
+                    <select id="filter-month" aria-label="Pilih Bulan" class="bg-transparent text-sm font-medium text-slate-700 py-1.5 px-2 focus:outline-none cursor-pointer">
+                        <option value="0">Januari</option>
+                        <option value="1">Februari</option>
+                        <option value="2">Maret</option>
+                        <option value="3">April</option>
+                        <option value="4">Mei</option>
+                        <option value="5">Juni</option>
+                        <option value="6">Juli</option>
+                        <option value="7">Agustus</option>
+                        <option value="8">September</option>
+                        <option value="9">Oktober</option>
+                        <option value="10">November</option>
+                        <option value="11">Desember</option>
+                    </select>
+                    <select id="filter-year" aria-label="Pilih Tahun" class="bg-transparent text-sm font-medium text-slate-700 py-1.5 px-2 border-l border-slate-300 focus:outline-none cursor-pointer">
+                        <!-- Diisi otomatis via JS -->
+                    </select>
+                </div>
+
+                <button id="btn-seed-data" title="Muat Ulang Data Contoh" class="px-3 py-2 rounded-xl text-xs font-medium bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i>
+                    <span class="hidden md:inline">Data Contoh</span>
+                </button>
+
+                <button id="btn-clear-data" title="Hapus Semua Data" class="px-3 py-2 rounded-xl text-xs font-medium bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-trash-can"></i>
+                    <span class="hidden md:inline">Reset</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- 1. Ringkasan Keuangan Bulanan (4 Kartu Statistik) -->
+        <section aria-label="Ringkasan Keuangan" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+            <!-- Total Pemasukan -->
+            <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm flex items-center justify-between relative overflow-hidden">
+                <div class="relative z-10 min-w-0 pr-2">
+                    <p class="text-xs font-medium text-slate-500 mb-1 truncate">Pemasukan (<span class="selected-period-label">Bulan Ini</span>)</p>
+                    <h2 id="total-income" class="text-xl sm:text-2xl font-bold text-emerald-600 tracking-tight truncate">Rp 0</h2>
+                    <p id="income-count" class="text-xs text-slate-400 mt-1.5">0 transaksi pemasukan</p>
+                </div>
+                <div class="w-11 h-11 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-lg shrink-0">
+                    <i class="fa-solid fa-arrow-trend-up"></i>
+                </div>
+            </div>
+
+            <!-- Total Pengeluaran -->
+            <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm flex items-center justify-between relative overflow-hidden">
+                <div class="relative z-10 min-w-0 pr-2">
+                    <p class="text-xs font-medium text-slate-500 mb-1 truncate">Pengeluaran (<span class="selected-period-label">Bulan Ini</span>)</p>
+                    <h2 id="total-expense" class="text-xl sm:text-2xl font-bold text-rose-600 tracking-tight truncate">Rp 0</h2>
+                    <p id="expense-count" class="text-xs text-slate-400 mt-1.5">0 transaksi pengeluaran</p>
+                </div>
+                <div class="w-11 h-11 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center text-lg shrink-0">
+                    <i class="fa-solid fa-arrow-trend-down"></i>
+                </div>
+            </div>
+
+            <!-- Total Tabungan Bulanan & Akumulasi -->
+            <div class="bg-white rounded-2xl p-5 border border-indigo-200/80 shadow-sm flex items-center justify-between relative overflow-hidden">
+                <div class="relative z-10 min-w-0 pr-2">
+                    <p class="text-xs font-medium text-indigo-600 mb-1 truncate">Tabungan (<span class="selected-period-label">Bulan Ini</span>)</p>
+                    <h2 id="total-monthly-savings" class="text-xl sm:text-2xl font-bold text-indigo-600 tracking-tight truncate">Rp 0</h2>
+                    <p id="total-all-savings" class="text-xs text-slate-500 font-medium mt-1.5 truncate">Total Akumulasi: Rp 0</p>
+                </div>
+                <div class="w-11 h-11 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-lg shrink-0">
+                    <i class="fa-solid fa-piggy-bank"></i>
+                </div>
+            </div>
+
+            <!-- Sisa Saldo Bersih / Arus Kas Bebas -->
+            <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm flex items-center justify-between relative overflow-hidden">
+                <div class="relative z-10 min-w-0 pr-2">
+                    <p class="text-xs font-medium text-slate-500 mb-1 truncate">Sisa Arus Kas Bebas</p>
+                    <h2 id="net-balance" class="text-xl sm:text-2xl font-bold text-slate-800 tracking-tight truncate">Rp 0</h2>
+                    <p id="saving-rate" class="text-xs text-slate-400 mt-1.5 truncate">Rasio tabungan: 0%</p>
+                </div>
+                <div class="w-11 h-11 rounded-2xl bg-slate-100 text-slate-700 flex items-center justify-center text-lg shrink-0">
+                    <i class="fa-solid fa-scale-balanced"></i>
+                </div>
+            </div>
+        </section>
+
+        <!-- 2. Bagian Target & Kantong Tabungan (Savings Goals / Pockets) -->
+        <section aria-label="Target dan Kantong Tabungan" class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-sm">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                        <i class="fa-solid fa-bullseye text-lg"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-base font-bold text-slate-800">Target & Kantong Tabungan</h3>
+                        <p class="text-xs text-slate-500">Pantau progres tabungan, dana darurat, investasi & pelunasan cicilan Anda</p>
+                    </div>
+                </div>
+
+                <button type="button" id="btn-open-goal-modal" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition shadow-sm flex items-center justify-center gap-1.5 self-start sm:self-auto">
+                    <i class="fa-solid fa-plus"></i>
+                    <span>Tambah Target Baru</span>
+                </button>
+            </div>
+
+            <!-- Grid Kartu Kantong Tabungan -->
+            <div id="savings-goals-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <!-- Dirender otomatis via JavaScript -->
+            </div>
+        </section>
+
+        <!-- 3. Visualisasi Grafik (Diagram Batang, Diagram Lingkaran & Diagram Garis) -->
+        <section aria-label="Grafik Analisis Keuangan" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <!-- Diagram Batang (Bar Chart) -->
+            <div class="lg:col-span-6 bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-sm flex flex-col">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                    <div>
+                        <h3 class="text-base font-bold text-slate-800">Diagram Batang</h3>
+                        <p class="text-xs text-slate-500">Perbandingan keuangan bulanan</p>
+                    </div>
+                    <!-- Toggle Mode Diagram Batang -->
+                    <div class="inline-flex rounded-xl bg-slate-100 p-1 text-xs font-medium">
+                        <button type="button" id="bar-mode-summary" class="px-2.5 py-1 rounded-lg bg-white text-slate-800 shadow-sm transition">Ringkasan</button>
+                        <button type="button" id="bar-mode-category" class="px-2.5 py-1 rounded-lg text-slate-600 hover:text-slate-900 transition">Kategori Keluar</button>
+                    </div>
+                </div>
+                <div class="relative flex-grow min-h-[260px] w-full">
+                    <canvas id="barChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Diagram Lingkaran (Pie / Doughnut Chart) -->
+            <div class="lg:col-span-6 bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-sm flex flex-col">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                    <div>
+                        <h3 class="text-base font-bold text-slate-800">Diagram Lingkaran</h3>
+                        <p id="pie-chart-subtitle" class="text-xs text-slate-500">Proporsi pengeluaran berdasarkan kategori</p>
+                    </div>
+                    <!-- Toggle Mode Diagram Lingkaran -->
+                    <div class="inline-flex flex-wrap rounded-xl bg-slate-100 p-1 text-xs font-medium gap-0.5">
+                        <button type="button" id="pie-mode-expense" class="px-2.5 py-1 rounded-lg bg-white text-slate-800 shadow-sm transition">Kategori</button>
+                        <button type="button" id="pie-mode-allocation" class="px-2.5 py-1 rounded-lg text-slate-600 hover:text-slate-900 transition">Alokasi Dana</button>
+                        <button type="button" id="pie-mode-savings" class="px-2.5 py-1 rounded-lg text-slate-600 hover:text-slate-900 transition">Tabungan</button>
+                    </div>
+                </div>
+                <div class="relative flex-grow min-h-[260px] w-full flex items-center justify-center">
+                    <canvas id="pieChart"></canvas>
+                    <!-- Pesan Kosong untuk Diagram Lingkaran -->
+                    <div id="pie-empty-state" class="hidden absolute inset-0 flex-col items-center justify-center text-center p-4">
+                        <div class="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mb-2">
+                            <i class="fa-solid fa-chart-pie text-lg"></i>
+                        </div>
+                        <p id="pie-empty-text" class="text-xs font-medium text-slate-500">Belum ada data untuk ditampilkan pada periode ini.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Diagram Garis (Line Chart) -->
+            <div class="lg:col-span-12 bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-sm flex flex-col">
+                <div class="flex items-center justify-between mb-4">
+                    <div>
+                        <h3 class="text-base font-bold text-slate-800">Diagram Garis (Tren Harian)</h3>
+                        <p class="text-xs text-slate-500">Pergerakan pemasukan, pengeluaran & tabungan</p>
+                    </div>
+                    <span class="text-xs font-medium px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 selected-period-label">Bulan Ini</span>
+                </div>
+                <div class="relative flex-grow min-h-[270px] w-full">
+                    <canvas id="lineChart"></canvas>
+                </div>
+            </div>
+        </section>
+
+        <!-- 4. Formulir Tambah Transaksi & Tabel Riwayat Bulanan -->
+        <section aria-label="Pencatatan dan Riwayat Transaksi" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+            <!-- Form Input Transaksi -->
+            <div class="lg:col-span-4 bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-sm">
+                <div class="flex items-center gap-2.5 mb-5">
+                    <div class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                        <i class="fa-solid fa-plus"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-base font-bold text-slate-800">Catat Transaksi</h3>
+                        <p class="text-xs text-slate-500">Pilih jenis transaksi di bawah ini</p>
+                    </div>
+                </div>
+
+                <form id="transaction-form" class="space-y-4">
+                    <!-- Pilihan 5 Jenis Transaksi -->
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-2">Jenis Transaksi</label>
+                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                            <label class="cursor-pointer">
+                                <input type="radio" name="type" value="income" class="peer sr-only" checked>
+                                <div class="p-2 rounded-xl border-2 border-slate-200 peer-checked:border-emerald-500 peer-checked:bg-emerald-50/70 text-center transition flex flex-col items-center justify-center gap-1">
+                                    <i class="fa-solid fa-circle-plus text-emerald-600 text-sm"></i>
+                                    <span class="text-xs font-semibold text-slate-700 peer-checked:text-emerald-700">Pemasukan</span>
+                                </div>
+                            </label>
+                            <label class="cursor-pointer">
+                                <input type="radio" name="type" value="expense" class="peer sr-only">
+                                <div class="p-2 rounded-xl border-2 border-slate-200 peer-checked:border-rose-500 peer-checked:bg-rose-50/70 text-center transition flex flex-col items-center justify-center gap-1">
+                                    <i class="fa-solid fa-circle-minus text-rose-600 text-sm"></i>
+                                    <span class="text-xs font-semibold text-slate-700 peer-checked:text-rose-700">Pengeluaran</span>
+                                </div>
+                            </label>
+                            <label class="cursor-pointer">
+                                <input type="radio" name="type" value="savings" class="peer sr-only">
+                                <div class="p-2 rounded-xl border-2 border-slate-200 peer-checked:border-indigo-500 peer-checked:bg-indigo-50/70 text-center transition flex flex-col items-center justify-center gap-1">
+                                    <i class="fa-solid fa-piggy-bank text-indigo-600 text-sm"></i>
+                                    <span class="text-xs font-semibold text-slate-700 peer-checked:text-indigo-700">Tabungan</span>
+                                </div>
+                            </label>
+                            <label class="cursor-pointer">
+                                <input type="radio" name="type" value="investment" class="peer sr-only">
+                                <div class="p-2 rounded-xl border-2 border-slate-200 peer-checked:border-cyan-500 peer-checked:bg-cyan-50/70 text-center transition flex flex-col items-center justify-center gap-1">
+                                    <i class="fa-solid fa-chart-line text-cyan-600 text-sm"></i>
+                                    <span class="text-xs font-semibold text-slate-700 peer-checked:text-cyan-700">Investasi</span>
+                                </div>
+                            </label>
+                            <label class="cursor-pointer">
+                                <input type="radio" name="type" value="debt" class="peer sr-only">
+                                <div class="p-2 rounded-xl border-2 border-slate-200 peer-checked:border-amber-500 peer-checked:bg-amber-50/70 text-center transition flex flex-col items-center justify-center gap-1">
+                                    <i class="fa-solid fa-hand-holding-dollar text-amber-600 text-sm"></i>
+                                    <span class="text-xs font-semibold text-slate-700 peer-checked:text-amber-700">Cicilan/Utang</span>
+                                </div>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Opsi Khusus Tabungan (Setor / Tarik & Kantong Tujuan) -->
+                    <div id="savings-extra-fields" class="hidden space-y-3 p-3.5 rounded-xl bg-indigo-50/60 border border-indigo-100">
+                        <div>
+                            <label class="block text-xs font-semibold text-indigo-900 mb-1.5">Aksi Tabungan</label>
+                            <div class="grid grid-cols-2 gap-2">
+                                <label class="cursor-pointer">
+                                    <input type="radio" name="savingsAction" value="deposit" class="peer sr-only" checked>
+                                    <div class="py-1.5 px-2.5 rounded-lg border border-indigo-200 bg-white peer-checked:bg-indigo-600 peer-checked:text-white peer-checked:border-indigo-600 text-center text-xs font-semibold text-indigo-700 transition">
+                                        <i class="fa-solid fa-arrow-down-to-bracket mr-1"></i> Setor Tabungan
+                                    </div>
+                                </label>
+                                <label class="cursor-pointer">
+                                    <input type="radio" name="savingsAction" value="withdraw" class="peer sr-only">
+                                    <div class="py-1.5 px-2.5 rounded-lg border border-indigo-200 bg-white peer-checked:bg-amber-600 peer-checked:text-white peer-checked:border-amber-600 text-center text-xs font-semibold text-indigo-700 transition">
+                                        <i class="fa-solid fa-arrow-up-from-bracket mr-1"></i> Tarik Tabungan
+                                    </div>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label for="savings-goal-select" class="block text-xs font-semibold text-indigo-900 mb-1">Kantong / Target Tabungan</label>
+                            <select id="savings-goal-select" class="w-full px-3 py-2 rounded-xl border border-indigo-200 text-xs font-medium bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                <!-- Diisi otomatis dari daftar savingsGoals -->
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Opsi Target Cicilan / Utang (Opsional saat memilih Cicilan/Utang) -->
+                    <div id="debt-goal-extra-field" class="hidden space-y-2 p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30">
+                        <label for="debt-goal-select" class="block text-xs font-semibold text-amber-300">Hubungkan ke Target Cicilan / Utang (Opsional)</label>
+                        <select id="debt-goal-select" class="w-full px-3 py-2 rounded-xl border border-amber-500/30 text-xs font-medium bg-zinc-950 text-zinc-100 focus:outline-none focus:ring-2 focus:ring-amber-500">
+                            <!-- Diisi otomatis dari target kategori cicilan/utang -->
+                        </select>
+                        <p class="text-[11px] text-zinc-400">Pembayaran cicilan akan otomatis menambah progres pelunasan pada target terpilih.</p>
+                    </div>
+
+                    <!-- Deskripsi -->
+                    <div>
+                        <label for="desc" class="block text-xs font-semibold text-slate-700 mb-1.5">Keterangan / Deskripsi</label>
+                        <input type="text" id="desc" required placeholder="Contoh: Gaji Bulanan, Makan Siang..." 
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition">
+                    </div>
+
+                    <!-- Nominal (Rupiah) -->
+                    <div>
+                        <label for="amount" class="block text-xs font-semibold text-slate-700 mb-1.5">Nominal (Rp)</label>
+                        <div class="relative">
+                            <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-slate-400">Rp</span>
+                            <input type="number" id="amount" required min="1" step="any" placeholder="0" 
+                                class="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition">
+                        </div>
+                    </div>
+
+                    <!-- Kategori & Tanggal -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div id="category-field-wrapper">
+                            <label for="category" class="block text-xs font-semibold text-slate-700 mb-1.5">Kategori</label>
+                            <select id="category" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 transition">
+                                <!-- Opsi kategori dinamis sesuai jenis transaksi -->
+                            </select>
+                        </div>
+                        <div id="date-field-wrapper">
+                            <label for="date" class="block text-xs font-semibold text-slate-700 mb-1.5">Tanggal</label>
+                            <input type="date" id="date" required 
+                                class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition">
+                        </div>
+                    </div>
+
+                    <button type="submit" class="w-full py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow-md shadow-indigo-200 transition flex items-center justify-center gap-2 mt-2">
+                        <i class="fa-solid fa-floppy-disk"></i>
+                        <span>Simpan Transaksi</span>
+                    </button>
+                </form>
+            </div>
+
+            <!-- Daftar Riwayat Transaksi Bulanan -->
+            <div class="lg:col-span-8 bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-sm">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                    <div>
+                        <h3 class="text-base font-bold text-slate-800">Riwayat Transaksi</h3>
+                        <p class="text-xs text-slate-500">Daftar catatan pada periode <span class="font-semibold text-slate-700 selected-period-label">Bulan Ini</span></p>
+                    </div>
+
+                    <!-- Filter Tipe di Tabel -->
+                    <div class="flex items-center gap-2">
+                        <select id="table-type-filter" aria-label="Filter Tipe Transaksi" class="text-xs font-medium bg-slate-100 border border-slate-200 rounded-xl px-3 py-2 text-slate-700 focus:outline-none">
+                            <option value="all">Semua Transaksi</option>
+                            <option value="income">Hanya Pemasukan</option>
+                            <option value="expense">Hanya Pengeluaran</option>
+                            <option value="savings">Hanya Tabungan</option>
+                            <option value="investment">Hanya Investasi</option>
+                            <option value="debt">Hanya Cicilan / Utang</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Tabel Responsif -->
+                <div class="overflow-x-auto rounded-xl border border-slate-200">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                                <th class="py-3 px-4">Tanggal</th>
+                                <th class="py-3 px-4">Keterangan</th>
+                                <th class="py-3 px-4">Kategori / Kantong</th>
+                                <th class="py-3 px-4 text-right">Nominal</th>
+                                <th class="py-3 px-4 text-center">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="transaction-list" class="divide-y divide-slate-100 text-sm">
+                            <!-- Baris transaksi dirender via JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- State Kosong jika belum ada transaksi di bulan terpilih -->
+                <div id="empty-state" class="hidden py-12 text-center">
+                    <div class="w-14 h-14 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3 text-xl">
+                        <i class="fa-regular fa-folder-open"></i>
+                    </div>
+                    <h4 class="text-sm font-semibold text-slate-700">Belum ada transaksi di bulan ini</h4>
+                    <p class="text-xs text-slate-500 mt-1 max-w-xs mx-auto">Tambahkan catatan pemasukan, pengeluaran, atau tabungan melalui formulir di samping.</p>
+                </div>
+            </div>
+
+        </section>
+    </main>
+
+    <!-- Modal Tambah Target Tabungan Baru -->
+    <div id="goal-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 transform transition-all">
+            <div class="flex items-center justify-between mb-4">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center">
+                        <i class="fa-solid fa-piggy-bank"></i>
+                    </div>
+                    <h3 id="goal-modal-title" class="text-base font-bold text-slate-800">Buat Target Tabungan Baru</h3>
+                </div>
+                <button type="button" id="close-goal-modal" class="text-slate-400 hover:text-slate-600 p-1">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <form id="goal-form" class="space-y-4">
+                <input type="hidden" id="goal-id" value="">
+                <div>
+                    <label for="goal-kind" class="block text-xs font-semibold text-slate-700 mb-1">Jenis Target</label>
+                    <select id="goal-kind" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        <option value="savings">💰 Tabungan Umum / Impian</option>
+                        <option value="shopping">🛍️ Beli Barang Impian / Belanja</option>
+                        <option value="gadget">📱 Beli HP, Laptop & Elektronik</option>
+                        <option value="vehicle">🏍️ Beli Motor / Mobil / Kendaraan</option>
+                        <option value="home_item">🛋️ Perabot Rumah & Renovasi</option>
+                        <option value="hobby">🎮 Hobi, Kamera & Olahraga</option>
+                        <option value="fashion">👟 Fashion, Sepatu & Jam Tangan</option>
+                        <option value="emergency">🛡️ Dana Darurat</option>
+                        <option value="debt">💳 Cicilan / Pelunasan Utang</option>
+                        <option value="investment">📈 Target Investasi & Emas</option>
+                        <option value="property">🏠 Rumah & Properti</option>
+                        <option value="travel">✈️ Liburan & Ibadah (Umrah/Haji)</option>
+                        <option value="education">🎓 Pendidikan & Kursus</option>
+                        <option value="family">💍 Pernikahan & Dana Keluarga</option>
+                        <option value="health">🏥 Dana Kesehatan & Perawatan</option>
+                        <option value="business">🏪 Modal Usaha / Bisnis</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label for="goal-name" class="block text-xs font-semibold text-slate-700 mb-1">Nama Target / Barang</label>
+                    <input type="text" id="goal-name" required placeholder="Contoh: Beli iPhone 16, Laptop Kerja, Kamera, Dana Darurat..." 
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                </div>
+
+                <div>
+                    <label for="goal-target" class="block text-xs font-semibold text-slate-700 mb-1">Nominal Target / Harga Barang (Rp)</label>
+                    <div class="relative">
+                        <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-slate-400">Rp</span>
+                        <input type="number" id="goal-target" required min="1000" step="any" placeholder="5000000" 
+                            class="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label for="goal-icon" class="block text-xs font-semibold text-slate-700 mb-1">Pilih Ikon</label>
+                        <select id="goal-icon" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <option value="fa-piggy-bank">🐷 Tabungan Umum</option>
+                            <option value="fa-bag-shopping">🛍️ Beli Barang Impian</option>
+                            <option value="fa-mobile-screen-button">📱 Smartphone / HP</option>
+                            <option value="fa-laptop">💻 Laptop / PC / Elektronik</option>
+                            <option value="fa-camera">📷 Kamera / Konten</option>
+                            <option value="fa-gamepad">🎮 Konsol / Gaming / Hobi</option>
+                            <option value="fa-motorcycle">🏍️ Sepeda Motor</option>
+                            <option value="fa-car">🚗 Mobil / Kendaraan</option>
+                            <option value="fa-couch">🛋️ Furniture / Perabot Rumah</option>
+                            <option value="fa-shirt">👟 Fashion / Sepatu / Jam</option>
+                            <option value="fa-gem">💎 Perhiasan / Emas</option>
+                            <option value="fa-shield-halved">🛡️ Dana Darurat</option>
+                            <option value="fa-credit-card">💳 Cicilan / Utang</option>
+                            <option value="fa-hand-holding-dollar">🤝 Pelunasan Pinjaman</option>
+                            <option value="fa-chart-line">📈 Investasi / Saham</option>
+                            <option value="fa-kaaba">🕋 Ibadah / Umrah / Haji</option>
+                            <option value="fa-plane-departure">✈️ Liburan / Travel</option>
+                            <option value="fa-house">🏠 Rumah / Properti</option>
+                            <option value="fa-graduation-cap">🎓 Pendidikan / Kursus</option>
+                            <option value="fa-ring">💍 Pernikahan</option>
+                            <option value="fa-baby-carriage">👶 Dana Anak / Keluarga</option>
+                            <option value="fa-heart-pulse">🏥 Dana Kesehatan</option>
+                            <option value="fa-store">🏪 Modal Usaha / Toko</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="goal-color" class="block text-xs font-semibold text-slate-700 mb-1">Warna Tema</label>
+                        <select id="goal-color" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <option value="indigo">Biru Indigo</option>
+                            <option value="emerald">Hijau Emerald</option>
+                            <option value="amber">Kuning Amber</option>
+                            <option value="cyan">Biru Cyan</option>
+                            <option value="sky">Biru Langit</option>
+                            <option value="purple">Ungu Royal</option>
+                            <option value="rose">Merah Muda</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" id="cancel-goal-modal" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition">Batal</button>
+                    <button type="submit" id="goal-submit-btn" class="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition shadow-sm">Simpan Target</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Aksi Cepat Setor / Tarik Tabungan -->
+    <div id="quick-savings-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6 transform transition-all">
+            <div class="flex items-center justify-between mb-3">
+                <h3 id="qs-modal-title" class="text-base font-bold text-slate-800">Setor Tabungan</h3>
+                <button type="button" id="close-qs-modal" class="text-slate-400 hover:text-slate-600 p-1">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <p id="qs-modal-subtitle" class="text-xs text-slate-500 mb-4">Kantong: Dana Darurat</p>
+
+            <form id="quick-savings-form" class="space-y-4">
+                <input type="hidden" id="qs-goal-id">
+                <input type="hidden" id="qs-action-type">
+
+                <div>
+                    <label for="qs-amount" class="block text-xs font-semibold text-slate-700 mb-1">Nominal (Rp)</label>
+                    <div class="relative">
+                        <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-slate-400">Rp</span>
+                        <input type="number" id="qs-amount" required min="1" step="any" placeholder="0" 
+                            class="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                </div>
+
+                <div>
+                    <label for="qs-date" class="block text-xs font-semibold text-slate-700 mb-1">Tanggal</label>
+                    <input type="date" id="qs-date" required 
+                        class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                </div>
+
+                <div>
+                    <label for="qs-note" class="block text-xs font-semibold text-slate-700 mb-1">Catatan (Opsional)</label>
+                    <input type="text" id="qs-note" placeholder="Contoh: Sisihan gaji minggu ini" 
+                        class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                </div>
+
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" id="cancel-qs-modal" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition">Batal</button>
+                    <button type="submit" id="qs-submit-btn" class="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition shadow-sm">Konfirmasi</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-slate-200 py-4 mt-8">
+        <div class="max-w-7xl mx-auto px-4 text-center text-xs text-slate-400">
+            Dompet Mungil Ku &copy; <span id="footer-year"></span> — Data keuangan & tabungan tersimpan otomatis di browser Anda.
+        </div>
+    </footer>
+
+    <!-- Script Utama Aplikasi -->
+    <script>
+        /**
+         * Konfigurasi Kategori berdasarkan Jenis Transaksi
+         */
+        const CATEGORIES = {
+            income: ['Gaji', 'Bonus', 'Hasil Usaha', 'Dividen / Bunga', 'Hadiah', 'Lainnya'],
+            expense: ['Makanan & Minuman', 'Transportasi', 'Belanja', 'Tagihan & Utilitas', 'Hiburan', 'Kesehatan', 'Pendidikan', 'Donasi / Sosial', 'Lainnya'],
+            investment: ['Reksadana', 'Saham', 'Emas / Logam Mulia', 'Obligasi / SBN', 'Deposito', 'Kripto / Aset Digital', 'Lainnya'],
+            debt: ['Cicilan KPR / Rumah', 'Cicilan Kendaraan', 'Kartu Kredit', 'Paylater', 'Pinjaman Bank / KTA', 'Utang Pribadi', 'Lainnya']
+        };
+
+        const GOAL_COLOR_MAP = {
+            indigo: { bg: 'bg-indigo-50', text: 'text-indigo-600', bar: 'bg-indigo-600', border: 'border-indigo-200' },
+            emerald: { bg: 'bg-emerald-50', text: 'text-emerald-600', bar: 'bg-emerald-500', border: 'border-emerald-200' },
+            amber: { bg: 'bg-amber-50', text: 'text-amber-600', bar: 'bg-amber-500', border: 'border-amber-200' },
+            cyan: { bg: 'bg-cyan-50', text: 'text-cyan-600', bar: 'bg-cyan-500', border: 'border-cyan-200' },
+            sky: { bg: 'bg-sky-50', text: 'text-sky-600', bar: 'bg-sky-500', border: 'border-sky-200' },
+            purple: { bg: 'bg-purple-50', text: 'text-purple-600', bar: 'bg-purple-600', border: 'border-purple-200' },
+            rose: { bg: 'bg-rose-50', text: 'text-rose-600', bar: 'bg-rose-500', border: 'border-rose-200' }
+        };
+
+        const GOAL_KIND_META = {
+            savings: { label: 'Tabungan Impian', badgeClass: 'text-indigo-400', defaultIcon: 'fa-piggy-bank', defaultColor: 'indigo' },
+            shopping: { label: 'Beli Barang Impian', badgeClass: 'text-rose-400', defaultIcon: 'fa-bag-shopping', defaultColor: 'rose' },
+            gadget: { label: 'Beli Gadget & Elektronik', badgeClass: 'text-sky-400', defaultIcon: 'fa-mobile-screen-button', defaultColor: 'sky' },
+            vehicle: { label: 'Beli Kendaraan', badgeClass: 'text-cyan-400', defaultIcon: 'fa-motorcycle', defaultColor: 'cyan' },
+            home_item: { label: 'Perabot & Renovasi', badgeClass: 'text-amber-400', defaultIcon: 'fa-couch', defaultColor: 'amber' },
+            hobby: { label: 'Hobi & Olahraga', badgeClass: 'text-purple-400', defaultIcon: 'fa-gamepad', defaultColor: 'purple' },
+            fashion: { label: 'Fashion & Aksesori', badgeClass: 'text-rose-400', defaultIcon: 'fa-shirt', defaultColor: 'rose' },
+            emergency: { label: 'Dana Darurat', badgeClass: 'text-emerald-400', defaultIcon: 'fa-shield-halved', defaultColor: 'emerald' },
+            debt: { label: 'Cicilan Utang', badgeClass: 'text-amber-400', defaultIcon: 'fa-credit-card', defaultColor: 'amber' },
+            investment: { label: 'Investasi & Emas', badgeClass: 'text-cyan-400', defaultIcon: 'fa-chart-line', defaultColor: 'cyan' },
+            property: { label: 'Rumah & Properti', badgeClass: 'text-sky-400', defaultIcon: 'fa-house', defaultColor: 'sky' },
+            travel: { label: 'Liburan & Ibadah', badgeClass: 'text-purple-400', defaultIcon: 'fa-plane-departure', defaultColor: 'purple' },
+            education: { label: 'Pendidikan', badgeClass: 'text-indigo-400', defaultIcon: 'fa-graduation-cap', defaultColor: 'indigo' },
+            family: { label: 'Pernikahan & Keluarga', badgeClass: 'text-rose-400', defaultIcon: 'fa-ring', defaultColor: 'rose' },
+            health: { label: 'Dana Kesehatan', badgeClass: 'text-emerald-400', defaultIcon: 'fa-heart-pulse', defaultColor: 'emerald' },
+            business: { label: 'Modal Usaha', badgeClass: 'text-indigo-400', defaultIcon: 'fa-store', defaultColor: 'indigo' }
+        };
+
+        const MONTH_NAMES = [
+            'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+            'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+        ];
+
+        const STORAGE_KEY_TX = 'dompetku_transactions_v2';
+        const STORAGE_KEY_GOALS = 'dompetku_savings_goals_v2';
+
+        // State Aplikasi
+        let transactions = [];
+        let savingsGoals = [];
+        let selectedMonth = new Date().getMonth();
+        let selectedYear = new Date().getFullYear();
+        let barChartMode = 'summary'; // 'summary' atau 'category'
+        let pieChartMode = 'expense'; // 'expense', 'allocation', atau 'savings'
+        
+        // Instance Chart.js
+        let barChartInstance = null;
+        let pieChartInstance = null;
+        let lineChartInstance = null;
+
+        /**
+         * Utilitas Format Mata Uang Rupiah
+         */
+        function formatRupiah(amount) {
+            return new Intl.NumberFormat('id-ID', {
+                style: 'currency',
+                currency: 'IDR',
+                minimumFractionDigits: 0,
+                maximumFractionDigits: 0
+            }).format(amount);
+        }
+
+        /**
+         * Utilitas Format Tanggal ke Bahasa Indonesia (contoh: 14 Mei 2025)
+         */
+        function formatDateIndo(dateString) {
+            const [year, month, day] = dateString.split('-').map(Number);
+            return `${day} ${MONTH_NAMES[month - 1]} ${year}`;
+        }
+
+        /**
+         * Menampilkan Notifikasi Toast (pengganti alert)
+         */
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            const colors = {
+                success: 'bg-slate-900 text-white border-slate-700',
+                error: 'bg-rose-600 text-white border-rose-500',
+                info: 'bg-indigo-600 text-white border-indigo-500'
+            };
+            const icons = {
+                success: 'fa-circle-check text-emerald-400',
+                error: 'fa-circle-exclamation text-white',
+                info: 'fa-circle-info text-indigo-200'
+            };
+
+            toast.className = `flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg border text-xs sm:text-sm font-medium transform transition-all duration-300 translate-y-2 opacity-0 ${colors[type]}`;
+            toast.innerHTML = `<i class="fa-solid ${icons[type]}"></i><span>${message}</span>`;
+
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        /**
+         * Modal Konfirmasi Custom (pengganti window.confirm)
+         */
+        function showConfirmModal(title, message, onConfirm) {
+            const modal = document.getElementById('confirm-modal');
+            document.getElementById('modal-title').textContent = title;
+            document.getElementById('modal-message').textContent = message;
+            
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+
+            const btnCancel = document.getElementById('modal-cancel');
+            const btnConfirm = document.getElementById('modal-confirm');
+
+            const closeModal = () => {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+                btnCancel.onclick = null;
+                btnConfirm.onclick = null;
+            };
+
+            btnCancel.onclick = closeModal;
+            btnConfirm.onclick = () => {
+                closeModal();
+                onConfirm();
+            };
+        }
+
+        /**
+         * Menghitung saldo terkumpul saat ini untuk sebuah kantong tabungan atau progres pelunasan cicilan utang
+         */
+        function getGoalCurrentBalance(goalId) {
+            const goal = savingsGoals.find(g => g.id === goalId);
+            if (goal && goal.kind === 'debt') {
+                return transactions
+                    .filter(tx => (tx.type === 'debt' || tx.type === 'savings') && tx.goalId === goalId)
+                    .reduce((acc, tx) => {
+                        const amt = Number(tx.amount);
+                        return tx.savingsAction === 'withdraw' ? acc - amt : acc + amt;
+                    }, 0);
+            }
+            return transactions
+                .filter(tx => tx.type === 'savings' && tx.goalId === goalId)
+                .reduce((acc, tx) => {
+                    const amt = Number(tx.amount);
+                    return tx.savingsAction === 'withdraw' ? acc - amt : acc + amt;
+                }, 0);
+        }
+
+        /**
+         * Menghitung total seluruh saldo tabungan lintas waktu & semua kantong
+         */
+        function getTotalAccumulatedSavings() {
+            return transactions
+                .filter(tx => tx.type === 'savings')
+                .reduce((acc, tx) => {
+                    const amt = Number(tx.amount);
+                    return tx.savingsAction === 'withdraw' ? acc - amt : acc + amt;
+                }, 0);
+        }
+
+        /**
+         * Menyimpan data transaksi & target tabungan ke localStorage
+         */
+        function saveData() {
+            try {
+                localStorage.setItem(STORAGE_KEY_TX, JSON.stringify(transactions));
+                localStorage.setItem(STORAGE_KEY_GOALS, JSON.stringify(savingsGoals));
+            } catch (e) {
+                console.error('Gagal menyimpan ke localStorage:', e);
+            }
+        }
+
+        /**
+         * Memuat data dari localStorage atau membuat data contoh awal
+         */
+        function loadData() {
+            try {
+                const rawTx = localStorage.getItem(STORAGE_KEY_TX);
+                const rawGoals = localStorage.getItem(STORAGE_KEY_GOALS);
+
+                if (rawTx && rawGoals) {
+                    transactions = JSON.parse(rawTx);
+                    savingsGoals = JSON.parse(rawGoals);
+                } else {
+                    seedSampleData(false);
+                }
+            } catch (e) {
+                console.error('Gagal memuat data:', e);
+                transactions = [];
+                savingsGoals = [];
+            }
+        }
+
+        /**
+         * Membuat data contoh realistis untuk bulan berjalan
+         */
+        function seedSampleData(notify = true) {
+            const now = new Date();
+            const year = now.getFullYear();
+            const month = String(now.getMonth() + 1).padStart(2, '0');
+            const makeDate = (day) => `${year}-${month}-${String(Math.min(day, 28)).padStart(2, '0')}`;
+
+            savingsGoals = [
+                { id: 'goal-1', kind: 'emergency', name: 'Dana Darurat', target: 15000000, icon: 'fa-shield-halved', color: 'emerald' },
+                { id: 'goal-2', kind: 'travel', name: 'Liburan & Umrah', target: 10000000, icon: 'fa-plane-departure', color: 'purple' },
+                { id: 'goal-3', kind: 'debt', name: 'Cicilan Motor / Kendaraan', target: 12000000, icon: 'fa-credit-card', color: 'amber' },
+                { id: 'goal-4', kind: 'investment', name: 'Tabungan Emas & Reksadana', target: 8000000, icon: 'fa-chart-line', color: 'cyan' }
+            ];
+
+            transactions = [
+                { id: 'tx-1', type: 'income', desc: 'Gaji Bulanan Utama', amount: 8500000, category: 'Gaji', date: makeDate(1) },
+                { id: 'tx-2', type: 'savings', savingsAction: 'deposit', goalId: 'goal-1', desc: 'Sisihan Dana Darurat', amount: 1500000, category: 'Dana Darurat', date: makeDate(2) },
+                { id: 'tx-3', type: 'expense', desc: 'Bayar Listrik, Air & Internet', amount: 650000, category: 'Tagihan & Utilitas', date: makeDate(3) },
+                { id: 'tx-4', type: 'expense', desc: 'Belanja Bulanan Supermarket', amount: 1150000, category: 'Makanan & Minuman', date: makeDate(5) },
+                { id: 'tx-5', type: 'savings', savingsAction: 'deposit', goalId: 'goal-2', desc: 'Tabungan Liburan', amount: 750000, category: 'Liburan Akhir Tahun', date: makeDate(7) },
+                { id: 'tx-6', type: 'expense', desc: 'Isi Bensin & E-Toll', amount: 320000, category: 'Transportasi', date: makeDate(9) },
+                { id: 'tx-7', type: 'income', desc: 'Proyek Desain Freelance', amount: 1800000, category: 'Hasil Usaha', date: makeDate(12) },
+                { id: 'tx-8', type: 'debt', goalId: 'goal-3', desc: 'Bayar Cicilan Motor Bulan Ini', amount: 1000000, category: 'Cicilan Kendaraan', date: makeDate(13) },
+                { id: 'tx-9', type: 'expense', desc: 'Makan Malam Bersama Keluarga', amount: 420000, category: 'Makanan & Minuman', date: makeDate(15) },
+                { id: 'tx-10', type: 'expense', desc: 'Beli Sepatu Olahraga', amount: 550000, category: 'Belanja', date: makeDate(18) },
+                { id: 'tx-11', type: 'expense', desc: 'Nonton Bioskop & Kopi', amount: 185000, category: 'Hiburan', date: makeDate(21) },
+                { id: 'tx-12', type: 'expense', desc: 'Vitamin & Cek Kesehatan', amount: 275000, category: 'Kesehatan', date: makeDate(24) }
+            ];
+
+            selectedMonth = now.getMonth();
+            selectedYear = now.getFullYear();
+            document.getElementById('filter-month').value = selectedMonth;
+            document.getElementById('filter-year').value = selectedYear;
+
+            saveData();
+            updateDashboard();
+            if (notify) showToast('Data contoh keuangan & tabungan berhasil dimuat!', 'info');
+        }
+
+        /**
+         * Inisialisasi Pilihan Tahun pada Header
+         */
+        function initYearFilter() {
+            const yearSelect = document.getElementById('filter-year');
+            const currentYear = new Date().getFullYear();
+            yearSelect.innerHTML = '';
+
+            for (let y = currentYear - 3; y <= currentYear + 2; y++) {
+                const option = document.createElement('option');
+                option.value = y;
+                option.textContent = y;
+                if (y === selectedYear) option.selected = true;
+                yearSelect.appendChild(option);
+            }
+
+            document.getElementById('filter-month').value = selectedMonth;
+            document.getElementById('footer-year').textContent = currentYear;
+        }
+
+        /**
+         * Mengatur Tampilan Form Input berdasarkan Jenis Transaksi
+         */
+        function updateFormByTransactionType() {
+            const selectedType = document.querySelector('input[name="type"]:checked').value;
+            const savingsExtraFields = document.getElementById('savings-extra-fields');
+            const debtGoalExtraField = document.getElementById('debt-goal-extra-field');
+            const categoryWrapper = document.getElementById('category-field-wrapper');
+            const dateWrapper = document.getElementById('date-field-wrapper');
+            const categorySelect = document.getElementById('category');
+            const descInput = document.getElementById('desc');
+
+            const placeholders = {
+                income: 'Contoh: Gaji Bulanan, Bonus Proyek...',
+                expense: 'Contoh: Makan Siang, Belanja Bulanan...',
+                savings: 'Contoh: Sisihan gaji, Tarik dana darurat...',
+                investment: 'Contoh: Beli Reksadana Pasar Uang, Nabung Emas...',
+                debt: 'Contoh: Cicilan Motor Bulan Ini, Bayar Tagihan Kartu Kredit...'
+            };
+
+            descInput.placeholder = placeholders[selectedType] || 'Masukkan keterangan transaksi...';
+
+            if (selectedType === 'savings') {
+                savingsExtraFields.classList.remove('hidden');
+                debtGoalExtraField.classList.add('hidden');
+                categoryWrapper.classList.add('hidden');
+                dateWrapper.classList.add('sm:col-span-2');
+                populateSavingsGoalSelect();
+            } else {
+                savingsExtraFields.classList.add('hidden');
+                categoryWrapper.classList.remove('hidden');
+                dateWrapper.classList.remove('sm:col-span-2');
+
+                if (selectedType === 'debt') {
+                    debtGoalExtraField.classList.remove('hidden');
+                    populateDebtGoalSelect();
+                } else {
+                    debtGoalExtraField.classList.add('hidden');
+                }
+
+                const list = CATEGORIES[selectedType] || [];
+                categorySelect.innerHTML = list
+                    .map(cat => `<option value="${cat}">${cat}</option>`)
+                    .join('');
+            }
+        }
+
+        /**
+         * Mengisi dropdown pilihan Kantong Tabungan di form transaksi
+         */
+        function populateSavingsGoalSelect() {
+            const select = document.getElementById('savings-goal-select');
+            const savingsOnly = savingsGoals.filter(g => g.kind !== 'debt');
+            if (savingsOnly.length === 0) {
+                select.innerHTML = '<option value="">-- Belum ada kantong tabungan --</option>';
+                return;
+            }
+            select.innerHTML = savingsOnly.map(goal => {
+                const current = getGoalCurrentBalance(goal.id);
+                return `<option value="${goal.id}">${goal.name} (Saldo: ${formatRupiah(current)})</option>`;
+            }).join('');
+        }
+
+        /**
+         * Mengisi dropdown pilihan Target Cicilan / Utang di form transaksi
+         */
+        function populateDebtGoalSelect() {
+            const select = document.getElementById('debt-goal-select');
+            const debtGoals = savingsGoals.filter(g => g.kind === 'debt');
+            const defaultOpt = '<option value="">-- Tanpa target spesifik --</option>';
+            if (debtGoals.length === 0) {
+                select.innerHTML = defaultOpt;
+                return;
+            }
+            select.innerHTML = defaultOpt + debtGoals.map(goal => {
+                const paid = getGoalCurrentBalance(goal.id);
+                const remaining = Math.max(0, Number(goal.target) - paid);
+                return `<option value="${goal.id}">${goal.name} (Sisa utang: ${formatRupiah(remaining)})</option>`;
+            }).join('');
+        }
+
+        /**
+         * Mendapatkan transaksi yang difilter berdasarkan bulan dan tahun terpilih
+         */
+        function getMonthlyTransactions() {
+            return transactions.filter(item => {
+                const [year, month] = item.date.split('-').map(Number);
+                return year === Number(selectedYear) && (month - 1) === Number(selectedMonth);
+            }).sort((a, b) => new Date(b.date) - new Date(a.date));
+        }
+
+        /**
+         * Memperbarui seluruh komponen Dashboard (Kartu Statistik, Tabungan, Grafik, Tabel)
+         */
+        function updateDashboard() {
+            const periodText = `${MONTH_NAMES[selectedMonth]} ${selectedYear}`;
+            document.querySelectorAll('.selected-period-label').forEach(el => {
+                el.textContent = periodText;
+            });
+
+            const monthlyData = getMonthlyTransactions();
+
+            // Hitung Total Pemasukan, Pengeluaran, Investasi, Cicilan & Tabungan Bulanan
+            const incomeList = monthlyData.filter(t => t.type === 'income');
+            const expenseList = monthlyData.filter(t => t.type === 'expense');
+            const investmentList = monthlyData.filter(t => t.type === 'investment');
+            const debtList = monthlyData.filter(t => t.type === 'debt');
+            const savingsList = monthlyData.filter(t => t.type === 'savings');
+
+            const totalIncome = incomeList.reduce((sum, item) => sum + Number(item.amount), 0);
+            const totalExpense = expenseList.reduce((sum, item) => sum + Number(item.amount), 0);
+            const totalInvestment = investmentList.reduce((sum, item) => sum + Number(item.amount), 0);
+            const totalDebt = debtList.reduce((sum, item) => sum + Number(item.amount), 0);
+
+            // Total arus keluar operasional (Pengeluaran + Cicilan/Utang)
+            const totalOutflow = totalExpense + totalDebt;
+
+            // Tabungan bersih bulan ini = Setor - Tarik
+            const monthlySavingsNet = savingsList.reduce((sum, item) => {
+                const amt = Number(item.amount);
+                return item.savingsAction === 'withdraw' ? sum - amt : sum + amt;
+            }, 0);
+
+            // Total seluruh tabungan akumulasi dari semua bulan
+            const totalAllSavings = getTotalAccumulatedSavings();
+
+            // Sisa arus kas bebas = Pemasukan - Pengeluaran - Cicilan - Tabungan Bersih - Investasi
+            const netFreeCashFlow = totalIncome - totalOutflow - monthlySavingsNet - totalInvestment;
+
+            // Update Kartu Statistik
+            document.getElementById('total-income').textContent = formatRupiah(totalIncome);
+            document.getElementById('income-count').textContent = `${incomeList.length} transaksi pemasukan`;
+
+            document.getElementById('total-expense').textContent = formatRupiah(totalOutflow);
+            document.getElementById('expense-count').textContent = `${expenseList.length} keluar • ${debtList.length} cicilan`;
+
+            const monthlySavingsEl = document.getElementById('total-monthly-savings');
+            monthlySavingsEl.textContent = (monthlySavingsNet < 0 ? '-' : '') + formatRupiah(Math.abs(monthlySavingsNet));
+            monthlySavingsEl.className = `text-xl sm:text-2xl font-bold tracking-tight truncate ${monthlySavingsNet < 0 ? 'text-amber-600' : 'text-indigo-600'}`;
+            document.getElementById('total-all-savings').textContent = `Total Akumulasi: ${formatRupiah(Math.max(0, totalAllSavings))}`;
+
+            const balanceEl = document.getElementById('net-balance');
+            balanceEl.textContent = formatRupiah(netFreeCashFlow);
+            balanceEl.className = `text-xl sm:text-2xl font-bold tracking-tight truncate ${
+                netFreeCashFlow > 0 ? 'text-slate-800' : netFreeCashFlow < 0 ? 'text-rose-600' : 'text-slate-600'
+            }`;
+
+            const savingRateEl = document.getElementById('saving-rate');
+            if (totalIncome > 0) {
+                const totalSavedAndInvested = Math.max(0, monthlySavingsNet) + totalInvestment;
+                const rate = Math.round((totalSavedAndInvested / totalIncome) * 100);
+                savingRateEl.textContent = `Tabungan & Investasi: ${rate}%`;
+            } else {
+                savingRateEl.textContent = 'Tabungan & Investasi: 0%';
+            }
+
+            // 2. Render Kartu Target & Kantong Tabungan
+            renderSavingsGoals();
+            populateSavingsGoalSelect();
+            populateDebtGoalSelect();
+
+            // 3. Render Tabel Riwayat
+            renderTransactionTable(monthlyData);
+
+            // 4. Render Diagram Batang, Diagram Lingkaran & Diagram Garis
+            renderBarChart(monthlyData, totalIncome, totalOutflow, Math.max(0, monthlySavingsNet), totalInvestment);
+            renderPieChart(monthlyData, totalIncome, totalOutflow, Math.max(0, monthlySavingsNet), totalInvestment, Math.max(0, netFreeCashFlow));
+            renderLineChart(monthlyData);
+        }
+
+        /**
+         * Render Daftar Kartu Target & Kantong Tabungan
+         */
+        function renderSavingsGoals() {
+            const grid = document.getElementById('savings-goals-grid');
+
+            if (savingsGoals.length === 0) {
+                grid.innerHTML = `
+                    <div class="col-span-full py-8 text-center border-2 border-dashed border-slate-200 rounded-2xl">
+                        <p class="text-sm font-medium text-slate-600">Belum ada target tabungan.</p>
+                        <p class="text-xs text-slate-400 mt-1">Klik tombol "Tambah Target Tabungan" untuk membuat kantong tabungan pertama Anda.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            grid.innerHTML = savingsGoals.map(goal => {
+                const isDebt = goal.kind === 'debt';
+                const kindMeta = GOAL_KIND_META[goal.kind] || GOAL_KIND_META.savings;
+                const current = Math.max(0, getGoalCurrentBalance(goal.id));
+                const target = Math.max(1, Number(goal.target));
+                const pct = Math.min(100, Math.round((current / target) * 100));
+                const remainingDebt = Math.max(0, target - current);
+                const theme = GOAL_COLOR_MAP[goal.color] || (isDebt ? GOAL_COLOR_MAP.amber : GOAL_COLOR_MAP.indigo);
+
+                return `
+                    <div class="rounded-2xl border ${theme.border} bg-slate-50/50 p-4 flex flex-col justify-between transition hover:shadow-sm">
+                        <div>
+                            <div class="flex items-start justify-between gap-2 mb-3">
+                                <div class="flex items-center gap-2.5 min-w-0">
+                                    <div class="w-9 h-9 rounded-xl ${theme.bg} ${theme.text} flex items-center justify-center shrink-0">
+                                        <i class="fa-solid ${goal.icon}"></i>
+                                    </div>
+                                    <div class="min-w-0">
+                                        <div class="flex items-center gap-1.5">
+                                            <h4 class="text-sm font-bold text-slate-800 truncate">${goal.name}</h4>
+                                        </div>
+                                        <p class="text-xs text-slate-500">
+                                            <span class="${kindMeta.badgeClass} font-semibold">${kindMeta.label}</span> • ${isDebt ? 'Total' : 'Target'}: ${formatRupiah(target)}
+                                        </p>
+                                    </div>
+                                </div>
+                                <div class="flex items-center gap-0.5 shrink-0">
+                                    <button type="button" onclick="openEditGoalModal('${goal.id}')" title="Edit Target"
+                                        class="text-slate-400 hover:text-indigo-400 p-1.5 rounded-lg transition text-xs">
+                                        <i class="fa-solid fa-pen-to-square"></i>
+                                    </button>
+                                    <button type="button" onclick="deleteSavingsGoal('${goal.id}')" title="Hapus Target"
+                                        class="text-slate-400 hover:text-rose-500 p-1.5 rounded-lg transition text-xs">
+                                        <i class="fa-solid fa-trash-can"></i>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="flex items-baseline justify-between mb-1">
+                                <span class="text-base font-bold text-slate-900">
+                                    ${isDebt ? `Terbayar: ${formatRupiah(current)}` : formatRupiah(current)}
+                                </span>
+                                <span class="text-xs font-bold ${theme.text}">${isDebt ? `Lunas ${pct}%` : `${pct}%`}</span>
+                            </div>
+                            ${isDebt ? `<p class="text-[11px] text-slate-400 mb-1.5">Sisa utang: <span class="text-amber-400 font-semibold">${formatRupiah(remainingDebt)}</span></p>` : ''}
+
+                            <div class="w-full h-2 rounded-full bg-slate-200 overflow-hidden mb-4">
+                                <div class="h-full rounded-full ${theme.bar} transition-all duration-500" style="width: ${pct}%"></div>
+                            </div>
+                        </div>
+
+                        ${isDebt ? `
+                            <div class="pt-2 border-t border-slate-200/70">
+                                <button type="button" onclick="openQuickSavingsModal('${goal.id}', 'pay_debt')"
+                                    class="w-full py-1.5 px-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition flex items-center justify-center gap-1.5">
+                                    <i class="fa-solid fa-hand-holding-dollar text-[11px]"></i> Bayar Cicilan
+                                </button>
+                            </div>
+                        ` : `
+                            <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-200/70">
+                                <button type="button" onclick="openQuickSavingsModal('${goal.id}', 'deposit')"
+                                    class="py-1.5 px-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition flex items-center justify-center gap-1">
+                                    <i class="fa-solid fa-plus text-[10px]"></i> Setor
+                                </button>
+                                <button type="button" onclick="openQuickSavingsModal('${goal.id}', 'withdraw')"
+                                    class="py-1.5 px-2.5 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-semibold transition flex items-center justify-center gap-1">
+                                    <i class="fa-solid fa-minus text-[10px]"></i> Tarik
+                                </button>
+                            </div>
+                        `}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        /**
+         * Render Tabel Riwayat Transaksi
+         */
+        function renderTransactionTable(monthlyData) {
+            const tbody = document.getElementById('transaction-list');
+            const emptyState = document.getElementById('empty-state');
+            const typeFilter = document.getElementById('table-type-filter').value;
+
+            const filteredData = typeFilter === 'all'
+                ? monthlyData
+                : monthlyData.filter(item => item.type === typeFilter);
+
+            if (filteredData.length === 0) {
+                tbody.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            tbody.innerHTML = filteredData.map(item => {
+                let badgeClass = '';
+                let badgeLabel = item.category;
+                let amountClass = '';
+                let amountPrefix = '';
+
+                if (item.type === 'income') {
+                    badgeClass = 'bg-emerald-50 text-emerald-700 border border-emerald-200';
+                    amountClass = 'text-emerald-600';
+                    amountPrefix = '+';
+                } else if (item.type === 'expense') {
+                    badgeClass = 'bg-rose-50 text-rose-700 border border-rose-200';
+                    amountClass = 'text-rose-600';
+                    amountPrefix = '-';
+                } else if (item.type === 'investment') {
+                    badgeClass = 'bg-cyan-50 text-cyan-700 border border-cyan-200';
+                    badgeLabel = `Investasi • ${item.category}`;
+                    amountClass = 'text-cyan-600';
+                    amountPrefix = '↗';
+                } else if (item.type === 'debt') {
+                    const goalObj = item.goalId ? savingsGoals.find(g => g.id === item.goalId) : null;
+                    badgeClass = 'bg-amber-50 text-amber-700 border border-amber-200';
+                    badgeLabel = goalObj ? `Cicilan • ${goalObj.name}` : `Cicilan • ${item.category}`;
+                    amountClass = 'text-amber-600';
+                    amountPrefix = '-';
+                } else if (item.type === 'savings') {
+                    const goalObj = savingsGoals.find(g => g.id === item.goalId);
+                    const goalName = goalObj ? goalObj.name : (item.category || 'Tabungan');
+                    const isWithdraw = item.savingsAction === 'withdraw';
+                    badgeClass = isWithdraw
+                        ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                        : 'bg-indigo-50 text-indigo-700 border border-indigo-200';
+                    badgeLabel = `${isWithdraw ? 'Tarik' : 'Setor'} • ${goalName}`;
+                    amountClass = isWithdraw ? 'text-amber-600' : 'text-indigo-600';
+                    amountPrefix = isWithdraw ? '-' : '+';
+                }
+
+                return `
+                    <tr class="hover:bg-slate-50/80 transition group">
+                        <td class="py-3 px-4 whitespace-nowrap text-xs text-slate-500 font-medium">
+                            ${formatDateIndo(item.date)}
+                        </td>
+                        <td class="py-3 px-4 font-medium text-slate-800">
+                            ${item.desc}
+                        </td>
+                        <td class="py-3 px-4 whitespace-nowrap">
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${badgeClass}">
+                                ${badgeLabel}
+                            </span>
+                        </td>
+                        <td class="py-3 px-4 whitespace-nowrap text-right font-semibold ${amountClass}">
+                            ${amountPrefix} ${formatRupiah(item.amount)}
+                        </td>
+                        <td class="py-3 px-4 whitespace-nowrap text-center">
+                            <button onclick="deleteTransaction('${item.id}')" title="Hapus Transaksi"
+                                class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition">
+                                <i class="fa-solid fa-trash-can text-xs"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        /**
+         * Render Diagram Batang (Bar Chart) dengan Chart.js
+         */
+        function renderBarChart(monthlyData, totalIncome, totalOutflow, monthlySavings, totalInvestment) {
+            const ctx = document.getElementById('barChart').getContext('2d');
+
+            if (barChartInstance) {
+                barChartInstance.destroy();
+            }
+
+            let labels = [];
+            let dataValues = [];
+            let bgColors = [];
+            let borderColors = [];
+
+            if (barChartMode === 'summary') {
+                labels = ['Pemasukan', 'Pengeluaran & Cicilan', 'Tabungan', 'Investasi'];
+                dataValues = [totalIncome, totalOutflow, monthlySavings, totalInvestment];
+                bgColors = [
+                    'rgba(16, 185, 129, 0.85)',
+                    'rgba(244, 63, 94, 0.85)',
+                    'rgba(79, 70, 229, 0.85)',
+                    'rgba(6, 182, 212, 0.85)'
+                ];
+                borderColors = ['#10b981', '#f43f5e', '#4f46e5', '#06b6d4'];
+            } else {
+                const categoryMap = {};
+                monthlyData
+                    .filter(item => item.type === 'expense' || item.type === 'debt')
+                    .forEach(item => {
+                        categoryMap[item.category] = (categoryMap[item.category] || 0) + Number(item.amount);
+                    });
+
+                labels = Object.keys(categoryMap);
+                dataValues = Object.values(categoryMap);
+
+                if (labels.length === 0) {
+                    labels = ['Belum ada pengeluaran'];
+                    dataValues = [0];
+                }
+
+                const palette = [
+                    'rgba(244, 63, 94, 0.82)',
+                    'rgba(249, 115, 22, 0.82)',
+                    'rgba(234, 179, 8, 0.82)',
+                    'rgba(139, 92, 246, 0.82)',
+                    'rgba(236, 72, 153, 0.82)',
+                    'rgba(6, 182, 212, 0.82)',
+                    'rgba(100, 116, 139, 0.82)'
+                ];
+                bgColors = labels.map((_, idx) => palette[idx % palette.length]);
+                borderColors = bgColors.map(c => c.replace('0.82', '1'));
+            }
+
+            barChartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Jumlah (Rp)',
+                        data: dataValues,
+                        backgroundColor: bgColors,
+                        borderColor: borderColors,
+                        borderWidth: 1.5,
+                        borderRadius: 10,
+                        maxBarThickness: 56
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: (context) => ` ${formatRupiah(context.raw)}`
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: '#27272a' },
+                            ticks: {
+                                color: '#a1a1aa',
+                                font: { size: 11, family: 'Inter' },
+                                callback: (value) => {
+                                    if (value >= 1000000) return 'Rp ' + (value / 1000000).toFixed(1) + 'jt';
+                                    if (value >= 1000) return 'Rp ' + (value / 1000).toFixed(0) + 'rb';
+                                    return 'Rp ' + value;
+                                }
+                            }
+                        },
+                        x: {
+                            grid: { display: false },
+                            ticks: { color: '#a1a1aa', font: { size: 11, family: 'Inter' } }
+                        }
+                    }
+                }
+            });
+        }
+
+        /**
+         * Render Diagram Lingkaran (Doughnut / Pie Chart) dengan Chart.js
+         */
+        function renderPieChart(monthlyData, totalIncome, totalOutflow, monthlySavings, totalInvestment, netFreeCashFlow) {
+            const canvas = document.getElementById('pieChart');
+            const ctx = canvas.getContext('2d');
+            const emptyState = document.getElementById('pie-empty-state');
+            const emptyText = document.getElementById('pie-empty-text');
+            const subtitleEl = document.getElementById('pie-chart-subtitle');
+
+            if (pieChartInstance) {
+                pieChartInstance.destroy();
+            }
+
+            let labels = [];
+            let dataValues = [];
+            let bgColors = [];
+
+            if (pieChartMode === 'expense') {
+                subtitleEl.textContent = 'Proporsi pengeluaran & cicilan berdasarkan kategori';
+                const categoryMap = {};
+                monthlyData
+                    .filter(item => item.type === 'expense' || item.type === 'debt')
+                    .forEach(item => {
+                        categoryMap[item.category] = (categoryMap[item.category] || 0) + Number(item.amount);
+                    });
+
+                labels = Object.keys(categoryMap);
+                dataValues = Object.values(categoryMap);
+                bgColors = [
+                    '#f43f5e', // Rose
+                    '#f97316', // Orange
+                    '#eab308', // Yellow
+                    '#8b5cf6', // Violet
+                    '#ec4899', // Pink
+                    '#06b6d4', // Cyan
+                    '#64748b'  // Slate
+                ];
+                emptyText.textContent = 'Belum ada catatan pengeluaran atau cicilan pada bulan ini.';
+            } else if (pieChartMode === 'allocation') {
+                subtitleEl.textContent = 'Alokasi dari total pemasukan bulan ini';
+                const items = [
+                    { label: 'Pengeluaran & Cicilan', value: totalOutflow, color: '#f43f5e' },
+                    { label: 'Tabungan', value: monthlySavings, color: '#4f46e5' },
+                    { label: 'Investasi', value: totalInvestment, color: '#06b6d4' },
+                    { label: 'Sisa Arus Kas', value: netFreeCashFlow, color: '#10b981' }
+                ].filter(item => item.value > 0);
+
+                labels = items.map(i => i.label);
+                dataValues = items.map(i => i.value);
+                bgColors = items.map(i => i.color);
+                emptyText.textContent = 'Belum ada alokasi dana pada bulan ini.';
+            } else if (pieChartMode === 'savings') {
+                subtitleEl.textContent = 'Distribusi akumulasi saldo per kantong tabungan';
+                const colorHexMap = {
+                    indigo: '#4f46e5',
+                    emerald: '#10b981',
+                    amber: '#f59e0b',
+                    cyan: '#06b6d4',
+                    sky: '#0ea5e9',
+                    purple: '#9333ea',
+                    rose: '#f43f5e'
+                };
+
+                const activeGoals = savingsGoals
+                    .map(g => ({
+                        name: g.name,
+                        balance: getGoalCurrentBalance(g.id),
+                        color: colorHexMap[g.color] || '#4f46e5'
+                    }))
+                    .filter(g => g.balance > 0);
+
+                labels = activeGoals.map(g => g.name);
+                dataValues = activeGoals.map(g => g.balance);
+                bgColors = activeGoals.map(g => g.color);
+                emptyText.textContent = 'Belum ada saldo terkumpul di kantong tabungan Anda.';
+            }
+
+            const totalSum = dataValues.reduce((acc, val) => acc + val, 0);
+
+            if (dataValues.length === 0 || totalSum <= 0) {
+                canvas.classList.add('hidden');
+                emptyState.classList.remove('hidden');
+                emptyState.classList.add('flex');
+                return;
+            }
+
+            canvas.classList.remove('hidden');
+            emptyState.classList.add('hidden');
+            emptyState.classList.remove('flex');
+
+            pieChartInstance = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        data: dataValues,
+                        backgroundColor: bgColors.slice(0, dataValues.length),
+                        borderColor: '#18181b',
+                        borderWidth: 2.5,
+                        hoverOffset: 8
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '58%',
+                    plugins: {
+                        legend: {
+                            position: 'right',
+                            labels: {
+                                color: '#d4d4d8',
+                                usePointStyle: true,
+                                pointStyle: 'circle',
+                                boxWidth: 8,
+                                padding: 14,
+                                font: { size: 11, family: 'Inter' },
+                                generateLabels: (chart) => {
+                                    const data = chart.data;
+                                    if (data.labels.length && data.datasets.length) {
+                                        const total = data.datasets[0].data.reduce((a, b) => a + b, 0);
+                                        return data.labels.map((label, i) => {
+                                            const val = data.datasets[0].data[i];
+                                            const pct = total > 0 ? Math.round((val / total) * 100) : 0;
+                                            return {
+                                                text: `${label} (${pct}%)`,
+                                                fillStyle: data.datasets[0].backgroundColor[i],
+                                                strokeStyle: '#18181b',
+                                                fontColor: '#d4d4d8',
+                                                lineWidth: 1,
+                                                hidden: isNaN(val) || chart.getDatasetMeta(0).data[i].hidden,
+                                                index: i
+                                            };
+                                        });
+                                    }
+                                    return [];
+                                }
+                            }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: (context) => {
+                                    const val = Number(context.raw) || 0;
+                                    const pct = totalSum > 0 ? ((val / totalSum) * 100).toFixed(1) : 0;
+                                    return ` ${context.label}: ${formatRupiah(val)} (${pct}%)`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        /**
+         * Render Diagram Garis (Line Chart) Tren Harian dalam 1 Bulan
+         */
+        function renderLineChart(monthlyData) {
+            const ctx = document.getElementById('lineChart').getContext('2d');
+
+            if (lineChartInstance) {
+                lineChartInstance.destroy();
+            }
+
+            const daysInMonth = new Date(selectedYear, Number(selectedMonth) + 1, 0).getDate();
+            const dayLabels = [];
+            const dailyIncome = new Array(daysInMonth).fill(0);
+            const dailyExpense = new Array(daysInMonth).fill(0);
+            const dailySavings = new Array(daysInMonth).fill(0);
+
+            for (let d = 1; d <= daysInMonth; d++) {
+                dayLabels.push(String(d));
+            }
+
+            monthlyData.forEach(item => {
+                const day = Number(item.date.split('-')[2]);
+                if (day >= 1 && day <= daysInMonth) {
+                    if (item.type === 'income') {
+                        dailyIncome[day - 1] += Number(item.amount);
+                    } else if (item.type === 'expense' || item.type === 'debt') {
+                        dailyExpense[day - 1] += Number(item.amount);
+                    } else if ((item.type === 'savings' && item.savingsAction !== 'withdraw') || item.type === 'investment') {
+                        dailySavings[day - 1] += Number(item.amount);
+                    }
+                }
+            });
+
+            lineChartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: dayLabels,
+                    datasets: [
+                        {
+                            label: 'Pemasukan',
+                            data: dailyIncome,
+                            borderColor: '#10b981',
+                            backgroundColor: 'rgba(16, 185, 129, 0.12)',
+                            borderWidth: 2.5,
+                            tension: 0.35,
+                            fill: true,
+                            pointRadius: 3,
+                            pointHoverRadius: 5
+                        },
+                        {
+                            label: 'Pengeluaran',
+                            data: dailyExpense,
+                            borderColor: '#f43f5e',
+                            backgroundColor: 'rgba(244, 63, 94, 0.10)',
+                            borderWidth: 2.5,
+                            tension: 0.35,
+                            fill: true,
+                            pointRadius: 3,
+                            pointHoverRadius: 5
+                        },
+                        {
+                            label: 'Setor Tabungan',
+                            data: dailySavings,
+                            borderColor: '#4f46e5',
+                            backgroundColor: 'rgba(79, 70, 229, 0.10)',
+                            borderWidth: 2.5,
+                            borderDash: [4, 4],
+                            tension: 0.35,
+                            fill: false,
+                            pointRadius: 3,
+                            pointHoverRadius: 5
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: {
+                        mode: 'index',
+                        intersect: false
+                    },
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                            align: 'end',
+                            labels: {
+                                color: '#d4d4d8',
+                                usePointStyle: true,
+                                boxWidth: 8,
+                                font: { size: 11, family: 'Inter' }
+                            }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                title: (items) => `Tanggal ${items[0].label} ${MONTH_NAMES[selectedMonth]} ${selectedYear}`,
+                                label: (context) => ` ${context.dataset.label}: ${formatRupiah(context.raw)}`
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: '#27272a' },
+                            ticks: {
+                                color: '#a1a1aa',
+                                font: { size: 11, family: 'Inter' },
+                                callback: (value) => {
+                                    if (value >= 1000000) return 'Rp ' + (value / 1000000).toFixed(1) + 'jt';
+                                    if (value >= 1000) return 'Rp ' + (value / 1000).toFixed(0) + 'rb';
+                                    return 'Rp ' + value;
+                                }
+                            }
+                        },
+                        x: {
+                            grid: { display: false },
+                            ticks: {
+                                color: '#a1a1aa',
+                                maxTicksLimit: 15,
+                                font: { size: 10, family: 'Inter' }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        /**
+         * Menghapus satu transaksi berdasarkan ID
+         */
+        window.deleteTransaction = function(id) {
+            showConfirmModal(
+                'Hapus Transaksi?',
+                'Catatan transaksi yang dihapus tidak dapat dikembalikan dan saldo tabungan terkait akan disesuaikan.',
+                () => {
+                    transactions = transactions.filter(item => item.id !== id);
+                    saveData();
+                    updateDashboard();
+                    showToast('Transaksi berhasil dihapus.', 'info');
+                }
+            );
+        };
+
+        /**
+         * Menghapus Kantong Target Tabungan
+         */
+        window.deleteSavingsGoal = function(goalId) {
+            const goal = savingsGoals.find(g => g.id === goalId);
+            if (!goal) return;
+
+            showConfirmModal(
+                `Hapus Target "${goal.name}"?`,
+                'Kantong tabungan ini akan dihapus dari daftar target. Riwayat transaksi lama tetap tersimpan.',
+                () => {
+                    savingsGoals = savingsGoals.filter(g => g.id !== goalId);
+                    saveData();
+                    updateDashboard();
+                    showToast(`Target "${goal.name}" berhasil dihapus.`, 'info');
+                }
+            );
+        };
+
+        /**
+         * Membuka Modal Edit untuk Target Tabungan yang sudah ada
+         */
+        window.openEditGoalModal = function(goalId) {
+            const goal = savingsGoals.find(g => g.id === goalId);
+            if (!goal) return;
+
+            document.getElementById('goal-id').value = goal.id;
+            document.getElementById('goal-kind').value = goal.kind || 'savings';
+            document.getElementById('goal-name').value = goal.name;
+            document.getElementById('goal-target').value = goal.target;
+            document.getElementById('goal-icon').value = goal.icon;
+            document.getElementById('goal-color').value = goal.color;
+
+            document.getElementById('goal-modal-title').textContent = `Edit Target (${(GOAL_KIND_META[goal.kind] || GOAL_KIND_META.savings).label})`;
+            document.getElementById('goal-submit-btn').textContent = 'Simpan Perubahan';
+
+            const goalModal = document.getElementById('goal-modal');
+            goalModal.classList.remove('hidden');
+            goalModal.classList.add('flex');
+            document.getElementById('goal-name').focus();
+        };
+
+        /**
+         * Membuka Modal Setor / Tarik / Bayar Cicilan Cepat pada Kartu Target
+         */
+        window.openQuickSavingsModal = function(goalId, actionType) {
+            const goal = savingsGoals.find(g => g.id === goalId);
+            if (!goal) return;
+
+            const modal = document.getElementById('quick-savings-modal');
+            const titleEl = document.getElementById('qs-modal-title');
+            const subtitleEl = document.getElementById('qs-modal-subtitle');
+            const submitBtn = document.getElementById('qs-submit-btn');
+
+            document.getElementById('qs-goal-id').value = goalId;
+            document.getElementById('qs-action-type').value = actionType;
+            document.getElementById('qs-amount').value = '';
+            document.getElementById('qs-note').value = '';
+
+            const today = new Date().toISOString().split('T')[0];
+            document.getElementById('qs-date').value = today;
+
+            const currentBalance = getGoalCurrentBalance(goalId);
+            const remainingDebt = Math.max(0, Number(goal.target) - currentBalance);
+
+            if (actionType === 'pay_debt') {
+                titleEl.textContent = 'Bayar Cicilan Utang';
+                subtitleEl.textContent = `${goal.name} (Sisa utang: ${formatRupiah(remainingDebt)})`;
+                submitBtn.textContent = 'Bayar Sekarang';
+                submitBtn.className = 'px-4 py-2 rounded-xl text-xs font-semibold bg-amber-600 text-white hover:bg-amber-700 transition shadow-sm';
+            } else if (actionType === 'deposit') {
+                titleEl.textContent = 'Setor ke Tabungan';
+                subtitleEl.textContent = `Kantong: ${goal.name} (Terkumpul: ${formatRupiah(currentBalance)})`;
+                submitBtn.textContent = 'Setor Sekarang';
+                submitBtn.className = 'px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition shadow-sm';
+            } else {
+                titleEl.textContent = 'Tarik dari Tabungan';
+                subtitleEl.textContent = `Kantong: ${goal.name} (Saldo tersedia: ${formatRupiah(currentBalance)})`;
+                submitBtn.textContent = 'Tarik Dana';
+                submitBtn.className = 'px-4 py-2 rounded-xl text-xs font-semibold bg-amber-600 text-white hover:bg-amber-700 transition shadow-sm';
+            }
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            document.getElementById('qs-amount').focus();
+        };
+
+        /**
+         * Event Listeners & Inisialisasi Saat Halaman Dimuat
+         */
+        window.addEventListener('DOMContentLoaded', () => {
+            // Muat foto logo kustom jika pernah diunggah pengguna
+            const savedLogo = localStorage.getItem('dompet_mungil_ku_logo');
+            const logoImg = document.getElementById('app-logo-img');
+            if (savedLogo && logoImg) {
+                logoImg.src = savedLogo;
+            }
+
+            // Handler unggah / ganti foto logo langsung dari perangkat
+            const logoUploadInput = document.getElementById('logo-upload');
+            if (logoUploadInput) {
+                logoUploadInput.addEventListener('change', (e) => {
+                    const file = e.target.files[0];
+                    if (!file) return;
+
+                    const reader = new FileReader();
+                    reader.onload = (event) => {
+                        const resultUrl = event.target.result;
+                        logoImg.src = resultUrl;
+                        try {
+                            localStorage.setItem('dompet_mungil_ku_logo', resultUrl);
+                        } catch (err) {
+                            console.warn('Ukuran foto terlalu besar untuk disimpan permanen di localStorage');
+                        }
+                        showToast('Foto logo berhasil diperbarui!', 'success');
+                    };
+                    reader.readAsDataURL(file);
+                });
+            }
+
+            initYearFilter();
+            loadData();
+            updateFormByTransactionType();
+
+            // Set default tanggal input transaksi ke hari ini
+            const today = new Date().toISOString().split('T')[0];
+            document.getElementById('date').value = today;
+
+            // Render dashboard pertama kali
+            updateDashboard();
+
+            // Listener perubahan Jenis Transaksi (Pemasukan / Pengeluaran / Tabungan)
+            document.querySelectorAll('input[name="type"]').forEach(radio => {
+                radio.addEventListener('change', updateFormByTransactionType);
+            });
+
+            // Submit Form Tambah Transaksi
+            document.getElementById('transaction-form').addEventListener('submit', (e) => {
+                e.preventDefault();
+
+                const type = document.querySelector('input[name="type"]:checked').value;
+                const desc = document.getElementById('desc').value.trim();
+                const amount = parseFloat(document.getElementById('amount').value);
+                const date = document.getElementById('date').value;
+
+                if (!desc || isNaN(amount) || amount <= 0 || !date) {
+                    showToast('Mohon lengkapi semua data transaksi dengan benar.', 'error');
+                    return;
+                }
+
+                let newTransaction = {
+                    id: 'tx-' + Date.now(),
+                    type,
+                    desc,
+                    amount,
+                    date
+                };
+
+                if (type === 'savings') {
+                    const goalId = document.getElementById('savings-goal-select').value;
+                    const savingsAction = document.querySelector('input[name="savingsAction"]:checked').value;
+
+                    if (!goalId) {
+                        showToast('Silakan buat target tabungan terlebih dahulu.', 'error');
+                        return;
+                    }
+
+                    const goalObj = savingsGoals.find(g => g.id === goalId);
+                    const currentGoalBalance = getGoalCurrentBalance(goalId);
+
+                    if (savingsAction === 'withdraw' && amount > currentGoalBalance) {
+                        showToast(`Saldo kantong "${goalObj.name}" tidak mencukupi (${formatRupiah(currentGoalBalance)}).`, 'error');
+                        return;
+                    }
+
+                    newTransaction.goalId = goalId;
+                    newTransaction.savingsAction = savingsAction;
+                    newTransaction.category = goalObj ? goalObj.name : 'Tabungan';
+                } else {
+                    newTransaction.category = document.getElementById('category').value;
+                    if (type === 'debt') {
+                        const selectedDebtGoalId = document.getElementById('debt-goal-select').value;
+                        if (selectedDebtGoalId) {
+                            newTransaction.goalId = selectedDebtGoalId;
+                        }
+                    }
+                }
+
+                transactions.push(newTransaction);
+                saveData();
+
+                // Arahkan filter bulan & tahun otomatis ke tanggal transaksi yang baru diinput
+                const [txYear, txMonth] = date.split('-').map(Number);
+                selectedYear = txYear;
+                selectedMonth = txMonth - 1;
+                document.getElementById('filter-year').value = selectedYear;
+                document.getElementById('filter-month').value = selectedMonth;
+
+                // Reset form input keterangan & nominal
+                document.getElementById('desc').value = '';
+                document.getElementById('amount').value = '';
+
+                updateDashboard();
+                showToast('Transaksi berhasil ditambahkan!', 'success');
+            });
+
+            // Modal Tambah & Edit Target Tabungan
+            const goalModal = document.getElementById('goal-modal');
+            const closeGoalModal = () => {
+                goalModal.classList.add('hidden');
+                goalModal.classList.remove('flex');
+            };
+
+            document.getElementById('btn-open-goal-modal').addEventListener('click', () => {
+                document.getElementById('goal-form').reset();
+                document.getElementById('goal-id').value = '';
+                document.getElementById('goal-kind').value = 'savings';
+                document.getElementById('goal-modal-title').textContent = 'Buat Target Baru';
+                document.getElementById('goal-submit-btn').textContent = 'Simpan Target';
+                goalModal.classList.remove('hidden');
+                goalModal.classList.add('flex');
+                document.getElementById('goal-name').focus();
+            });
+            document.getElementById('goal-kind').addEventListener('change', (e) => {
+                const selectedMeta = GOAL_KIND_META[e.target.value];
+                if (selectedMeta && !document.getElementById('goal-id').value) {
+                    document.getElementById('goal-icon').value = selectedMeta.defaultIcon;
+                    document.getElementById('goal-color').value = selectedMeta.defaultColor;
+                }
+            });
+            document.getElementById('close-goal-modal').addEventListener('click', closeGoalModal);
+            document.getElementById('cancel-goal-modal').addEventListener('click', closeGoalModal);
+
+            document.getElementById('goal-form').addEventListener('submit', (e) => {
+                e.preventDefault();
+                const editId = document.getElementById('goal-id').value;
+                const kind = document.getElementById('goal-kind').value;
+                const name = document.getElementById('goal-name').value.trim();
+                const target = parseFloat(document.getElementById('goal-target').value);
+                const icon = document.getElementById('goal-icon').value;
+                const color = document.getElementById('goal-color').value;
+
+                if (!name || isNaN(target) || target <= 0) {
+                    showToast('Masukkan nama dan nominal target yang valid.', 'error');
+                    return;
+                }
+
+                if (editId) {
+                    const index = savingsGoals.findIndex(g => g.id === editId);
+                    if (index !== -1) {
+                        savingsGoals[index] = {
+                            ...savingsGoals[index],
+                            kind,
+                            name,
+                            target,
+                            icon,
+                            color
+                        };
+                        saveData();
+                        updateDashboard();
+                        closeGoalModal();
+                        showToast(`Target "${name}" berhasil diperbarui!`, 'success');
+                    }
+                } else {
+                    savingsGoals.push({
+                        id: 'goal-' + Date.now(),
+                        kind,
+                        name,
+                        target,
+                        icon,
+                        color
+                    });
+
+                    saveData();
+                    updateDashboard();
+                    closeGoalModal();
+                    showToast(`Target "${name}" berhasil ditambahkan!`, 'success');
+                }
+            });
+
+            // Modal Setor / Tarik Cepat Tabungan
+            const qsModal = document.getElementById('quick-savings-modal');
+            const closeQsModal = () => {
+                qsModal.classList.add('hidden');
+                qsModal.classList.remove('flex');
+            };
+            document.getElementById('close-qs-modal').addEventListener('click', closeQsModal);
+            document.getElementById('cancel-qs-modal').addEventListener('click', closeQsModal);
+
+            document.getElementById('quick-savings-form').addEventListener('submit', (e) => {
+                e.preventDefault();
+                const goalId = document.getElementById('qs-goal-id').value;
+                const actionType = document.getElementById('qs-action-type').value;
+                const amount = parseFloat(document.getElementById('qs-amount').value);
+                const date = document.getElementById('qs-date').value;
+                const note = document.getElementById('qs-note').value.trim();
+
+                const goalObj = savingsGoals.find(g => g.id === goalId);
+                if (!goalObj || isNaN(amount) || amount <= 0 || !date) {
+                    showToast('Masukkan nominal dan tanggal yang valid.', 'error');
+                    return;
+                }
+
+                const currentBalance = getGoalCurrentBalance(goalId);
+                if (actionType === 'withdraw' && amount > currentBalance) {
+                    showToast(`Saldo kantong "${goalObj.name}" tidak mencukupi (${formatRupiah(currentBalance)}).`, 'error');
+                    return;
+                }
+
+                if (actionType === 'pay_debt') {
+                    const defaultDebtDesc = `Bayar Cicilan: ${goalObj.name}`;
+                    transactions.push({
+                        id: 'tx-' + Date.now(),
+                        type: 'debt',
+                        goalId: goalId,
+                        desc: note || defaultDebtDesc,
+                        amount: amount,
+                        category: goalObj.name,
+                        date: date
+                    });
+                } else {
+                    const defaultDesc = actionType === 'deposit'
+                        ? `Setor Tabungan: ${goalObj.name}`
+                        : `Tarik Tabungan: ${goalObj.name}`;
+
+                    transactions.push({
+                        id: 'tx-' + Date.now(),
+                        type: 'savings',
+                        savingsAction: actionType,
+                        goalId: goalId,
+                        desc: note || defaultDesc,
+                        amount: amount,
+                        category: goalObj.name,
+                        date: date
+                    });
+                }
+
+                saveData();
+
+                const [txYear, txMonth] = date.split('-').map(Number);
+                selectedYear = txYear;
+                selectedMonth = txMonth - 1;
+                document.getElementById('filter-year').value = selectedYear;
+                document.getElementById('filter-month').value = selectedMonth;
+
+                updateDashboard();
+                closeQsModal();
+                showToast(
+                    actionType === 'pay_debt'
+                        ? `Pembayaran cicilan ${formatRupiah(amount)} untuk ${goalObj.name} tercatat!`
+                        : actionType === 'deposit'
+                            ? `Berhasil menyetor ${formatRupiah(amount)} ke ${goalObj.name}!`
+                            : `Berhasil menarik ${formatRupiah(amount)} dari ${goalObj.name}.`,
+                    'success'
+                );
+            });
+
+            // Filter Bulan & Tahun
+            document.getElementById('filter-month').addEventListener('change', (e) => {
+                selectedMonth = Number(e.target.value);
+                updateDashboard();
+            });
+
+            document.getElementById('filter-year').addEventListener('change', (e) => {
+                selectedYear = Number(e.target.value);
+                updateDashboard();
+            });
+
+            // Filter Tipe di Tabel
+            document.getElementById('table-type-filter').addEventListener('change', () => {
+                renderTransactionTable(getMonthlyTransactions());
+            });
+
+            // Toggle mode Diagram Batang
+            const btnBarSummary = document.getElementById('bar-mode-summary');
+            const btnBarCategory = document.getElementById('bar-mode-category');
+
+            btnBarSummary.addEventListener('click', () => {
+                barChartMode = 'summary';
+                btnBarSummary.className = 'px-2.5 py-1 rounded-lg bg-white text-slate-800 shadow-sm transition';
+                btnBarCategory.className = 'px-2.5 py-1 rounded-lg text-slate-600 hover:text-slate-900 transition';
+                updateDashboard();
+            });
+
+            btnBarCategory.addEventListener('click', () => {
+                barChartMode = 'category';
+                btnBarCategory.className = 'px-2.5 py-1 rounded-lg bg-white text-slate-800 shadow-sm transition';
+                btnBarSummary.className = 'px-2.5 py-1 rounded-lg text-slate-600 hover:text-slate-900 transition';
+                updateDashboard();
+            });
+
+            // Toggle mode Diagram Lingkaran
+            const btnPieExpense = document.getElementById('pie-mode-expense');
+            const btnPieAllocation = document.getElementById('pie-mode-allocation');
+            const btnPieSavings = document.getElementById('pie-mode-savings');
+            const pieButtons = [
+                { btn: btnPieExpense, mode: 'expense' },
+                { btn: btnPieAllocation, mode: 'allocation' },
+                { btn: btnPieSavings, mode: 'savings' }
+            ];
+
+            pieButtons.forEach(({ btn, mode }) => {
+                btn.addEventListener('click', () => {
+                    pieChartMode = mode;
+                    pieButtons.forEach(item => {
+                        item.btn.className = item.mode === mode
+                            ? 'px-2.5 py-1 rounded-lg bg-white text-slate-800 shadow-sm transition'
+                            : 'px-2.5 py-1 rounded-lg text-slate-600 hover:text-slate-900 transition';
+                    });
+                    updateDashboard();
+                });
+            });
+
+            // Tombol Muat Data Contoh
+            document.getElementById('btn-seed-data').addEventListener('click', () => {
+                showConfirmModal(
+                    'Muat Data Contoh?',
+                    'Data saat ini akan diganti dengan contoh transaksi & kantong tabungan pada bulan berjalan.',
+                    () => seedSampleData(true)
+                );
+            });
+
+            // Tombol Reset Semua Data
+            document.getElementById('btn-clear-data').addEventListener('click', () => {
+                showConfirmModal(
+                    'Hapus Semua Data?',
+                    'Seluruh catatan pemasukan, pengeluaran, dan target tabungan di semua bulan akan dihapus permanen.',
+                    () => {
+                        transactions = [];
+                        savingsGoals = [];
+                        saveData();
+                        updateDashboard();
+                        showToast('Semua data keuangan & tabungan telah dihapus.', 'info');
+                    }
+                );
+            });
+        });
+    </script>
+</body>
+</html>
